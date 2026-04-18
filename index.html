@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Li.Yoka | Visual Architect & Designer</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800;900&family=Space+Grotesk:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #D4FF00;
+            --bg: #030303;
+            --text: #f5f5f5;
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Space Grotesk', 'PingFang SC', sans-serif;
+            cursor: none; 
+            overflow-x: hidden;
+            overscroll-behavior-y: none;
+        }
+
+        /* 动态噪点背景 */
+        .noise-bg {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none;
+            z-index: 0; 
+            opacity: 0.04;
+            will-change: transform;
+            background: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* 动画与交互基础 */
+        .reveal { opacity: 0; transform: translateY(50px); transition: all 1.2s var(--ease-out-expo); will-change: opacity, transform; }
+        .reveal.active { opacity: 1; transform: translateY(0); }
+        .overflow-hidden-mask { overflow: hidden; display: block; }
+        .reveal-text-inner { display: block; transform: translateY(110%); transition: transform 1.2s var(--ease-out-expo); will-change: transform; }
+        .reveal.active .reveal-text-inner { transform: translateY(0); }
+        .magnetic-wrap { display: inline-block; }
+        .magnetic-inner { display: inline-flex; transition: transform 0.3s ease-out; will-change: transform; }
+
+        /* 悬浮图与光标 */
+        #floating-image {
+            position: fixed; top: 0; left: 0; width: 320px; height: 400px;
+            pointer-events: none; z-index: 9996; opacity: 0;
+            transform: translate3d(-50%, -50%, 0) scale(0.8);
+            transition: opacity 0.4s var(--ease-out-expo), transform 0.4s var(--ease-out-expo);
+            overflow: hidden; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+            will-change: transform, opacity;
+        }
+        #floating-image.active { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
+        #floating-image img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.2); transition: transform 0.4s var(--ease-out-expo); }
+        #floating-image.active img { transform: scale(1); }
+
+        .cursor-dot {
+            pointer-events: none; position: fixed; top: 0; left: 0;
+            transform: translate3d(-50%, -50%, 0); border-radius: 50%; z-index: 9999;
+            transition: width 0.3s var(--ease-out-expo), height 0.3s var(--ease-out-expo), background-color 0.3s;
+            mix-blend-mode: difference;
+            will-change: transform, width, height;
+        }
+        .cursor-follower {
+            pointer-events: none; position: fixed; top: 0; left: 0;
+            width: 40px; height: 40px; border: 1px solid rgba(212, 255, 0, 0.5);
+            border-radius: 50%; z-index: 9999;
+            transform: translate3d(-50%, -50%, 0);
+            transition: width 0.3s var(--ease-out-expo), height 0.3s var(--ease-out-expo), border-color 0.3s;
+            will-change: transform, width, height;
+        }
+        .cursor-hover { width: 5rem !important; height: 5rem !important; background-color: var(--primary) !important; }
+        .cursor-follower-hover { width: 6rem !important; height: 6rem !important; border-color: transparent !important; }
+
+        .glitch { position: relative; color: white; }
+        .glitch::before, .glitch::after { content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); }
+        .glitch::before { left: 2px; text-shadow: -2px 0 red; clip: rect(24px, 550px, 90px, 0); animation: glitch-anim 3s infinite linear alternate-reverse; }
+        .glitch::after { left: -2px; text-shadow: -2px 0 blue; clip: rect(85px, 550px, 140px, 0); animation: glitch-anim 2s infinite linear alternate-reverse; }
+        @keyframes glitch-anim { 0% { clip: rect(10px, 9999px, 44px, 0); } 20% { clip: rect(80px, 9999px, 12px, 0); } 40% { clip: rect(30px, 9999px, 90px, 0); } 60% { clip: rect(90px, 9999px, 20px, 0); } 80% { clip: rect(20px, 9999px, 60px, 0); } 100% { clip: rect(60px, 9999px, 10px, 0); } }
+
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        .avatar-float { animation: float 4s ease-in-out infinite; }
+        
+        @keyframes marquee { 0% { transform: translateX(0%); } 100% { transform: translateX(-50%); } }
+        .animate-marquee { display: flex; width: 200%; animation: marquee 15s linear infinite; will-change: transform; }
+
+        .cyber-glass-panel {
+            background: rgba(10, 10, 10, 0.4);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* ================= Bento 卡片装饰与交互增强样式 ================= */
+        .bento-card {
+            background: rgba(15, 15, 15, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: inset 0 0 20px rgba(255,255,255,0.02), 0 10px 30px rgba(0,0,0,0.5);
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .bento-card:hover {
+            transform: translateY(-5px);
+            cursor: pointer;
+        }
+        
+        /* 各模块专属主题辉光与边框 */
+        .theme-coffee:hover { box-shadow: 0 10px 40px rgba(217, 119, 6, 0.15), inset 0 0 0 1px rgba(217, 119, 6, 0.4); }
+        .theme-gamer:hover { box-shadow: 0 10px 40px rgba(168, 85, 247, 0.15), inset 0 0 0 1px rgba(168, 85, 247, 0.4); }
+        .theme-enfj:hover { box-shadow: 0 10px 40px rgba(16, 185, 129, 0.15), inset 0 0 0 1px rgba(16, 185, 129, 0.4); }
+        .theme-barca:hover { box-shadow: 0 10px 40px rgba(220, 38, 38, 0.15), inset 0 0 0 1px rgba(37, 99, 235, 0.4); }
+        .theme-music { box-shadow: inset 0 0 0 1px rgba(0,0,0,0.1), 0 10px 30px rgba(212,255,0,0.15); transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.4s; }
+        .theme-music:hover { transform: translateY(-5px); background-color: #fff; box-shadow: 0 10px 40px rgba(212,255,0,0.3), inset 0 0 0 1px rgba(212,255,0,0.5); }
+
+        /* 交互彩蛋动画 */
+        @keyframes caffeine-jitter {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            20% { transform: translate(2px, -2px) rotate(1deg); filter: hue-rotate(10deg); }
+            40% { transform: translate(-2px, 2px) rotate(-1deg); filter: hue-rotate(-10deg); }
+            60% { transform: translate(3px, 1px) rotate(0deg); filter: saturate(1.5); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); filter: contrast(1.2); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+        .jitter-active { animation: caffeine-jitter 0.15s ease-in-out infinite; }
+
+        @keyframes pixel-float-up {
+            0% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(-80px) scale(1.5) rotate(15deg); opacity: 0; }
+        }
+        .pixel-pop { position: absolute; pointer-events: none; animation: pixel-float-up 0.8s ease-out forwards; font-size: 2rem; z-index: 50; filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.8)); }
+
+        @keyframes ripple-expand {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 0.8; }
+            100% { transform: translate(-50%, -50%) scale(4); opacity: 0; }
+        }
+        .enfj-ripple { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(16,185,129,0.4) 0%, transparent 70%); pointer-events: none; animation: ripple-expand 0.6s ease-out forwards; }
+
+        @keyframes goal-shoot {
+            0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; filter: drop-shadow(0 0 5px rgba(255,255,255,0.5)); }
+            50% { transform: translate(150px, -50px) scale(1.3) rotate(360deg); opacity: 1; filter: drop-shadow(0 0 15px rgba(255,255,255,0.8)); }
+            100% { transform: translate(300px, 0) scale(0.5) rotate(720deg); opacity: 0; }
+        }
+        .ball-shoot { position: absolute; pointer-events: none; animation: goal-shoot 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; z-index: 50; }
+        
+        @keyframes text-pop {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            20% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -100%) scale(1); opacity: 0; }
+        }
+        .goal-text-pop { position: absolute; pointer-events: none; animation: text-pop 1s cubic-bezier(0.16, 1, 0.3, 1) forwards; z-index: 40; text-shadow: 0 0 20px rgba(212,255,0,0.8); }
+
+        /* ================= 五子棋专用样式 ================= */
+        .gomoku-grid {
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            grid-template-rows: repeat(15, 1fr);
+            gap: 0;
+            background-color: #0a0a0a;
+            border: 2px solid #333;
+            box-shadow: 0 0 30px rgba(212,255,0,0.1);
+            position: relative;
+        }
+
+        .gomoku-cell {
+            position: relative;
+            width: clamp(20px, 4vw, 36px);
+            height: clamp(20px, 4vw, 36px);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 棋盘十字线 */
+        .gomoku-cell::before {
+            content: ''; position: absolute;
+            top: 50%; left: 0; width: 100%; height: 1px;
+            background: rgba(255, 255, 255, 0.15);
+            z-index: 1;
+        }
+        .gomoku-cell::after {
+            content: ''; position: absolute;
+            left: 50%; top: 0; width: 1px; height: 100%;
+            background: rgba(255, 255, 255, 0.15);
+            z-index: 1;
+        }
+        
+        /* 棋盘边缘修正 */
+        .gomoku-cell[data-row="0"]::after { top: 50%; height: 50%; }
+        .gomoku-cell[data-row="14"]::after { height: 50%; }
+        .gomoku-cell[data-col="0"]::before { left: 50%; width: 50%; }
+        .gomoku-cell[data-col="14"]::before { width: 50%; }
+
+        /* 棋子统一样式 */
+        .stone {
+            width: 80%; height: 80%;
+            border-radius: 50%;
+            position: relative;
+            z-index: 10;
+            transform: scale(0);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        
+        .stone.show { transform: scale(1); }
+
+        /* 黑子 (玩家) */
+        .stone.black {
+            background: radial-gradient(circle at 30% 30%, #444, #000);
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.8), inset -2px -2px 5px rgba(255,255,255,0.1);
+        }
+
+        /* 白子 (YOKA - 赛博绿光) */
+        .stone.white {
+            background: radial-gradient(circle at 30% 30%, #eeff80, #D4FF00, #99b300);
+            box-shadow: 0 0 15px rgba(212,255,0,0.6), inset -2px -2px 5px rgba(0,0,0,0.3);
+        }
+        
+        /* 最新落子提示点 */
+        .stone.latest::after {
+            content: ''; position: absolute;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 30%; height: 30%;
+            background: #ff0055; border-radius: 50%;
+            animation: pulse-dot 1.5s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0% { box-shadow: 0 0 0 0 rgba(255,0,85,0.7); }
+            70% { box-shadow: 0 0 0 6px rgba(255,0,85,0); }
+            100% { box-shadow: 0 0 0 0 rgba(255,0,85,0); }
+        }
+
+        /* 气泡聊天框 */
+        .chat-bubble {
+            position: relative;
+            background: #111; border: 1px solid rgba(212,255,0,0.3);
+            border-radius: 12px; padding: 12px 16px;
+            font-size: 14px; font-weight: bold;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            opacity: 0; transform: translateY(10px);
+            transition: all 0.3s ease;
+        }
+        .chat-bubble.show { opacity: 1; transform: translateY(0); }
+        
+        /* 三角形指针 */
+        .chat-bubble::after {
+            content: ''; position: absolute;
+            border-width: 8px; border-style: solid;
+        }
+        /* YOKA 的气泡指针朝下 */
+        .bubble-yoka::after {
+            top: 100%; left: 20px;
+            border-color: #111 transparent transparent transparent;
+        }
+        /* Player 的气泡指针朝上 */
+        .bubble-player::after {
+            bottom: 100%; right: 20px;
+            border-color: transparent transparent #111 transparent;
+        }
+
+    </style>
+</head>
+<body class="selection:bg-[#D4FF00] selection:text-black font-sans">
+
+    <!-- 噪点遮罩 -->
+    <div class="noise-bg"></div>
+    <canvas id="particle-canvas" class="fixed top-0 left-0 w-full h-full pointer-events-none z-[1] mix-blend-screen"></canvas>
+
+    <div class="relative z-10">
+        <!-- 随动悬浮图 & 光标 -->
+        <div id="floating-image"><img id="floating-image-inner" src="" alt="preview"></div>
+        <div id="custom-cursor" class="cursor-dot hidden md:block w-3 h-3 bg-white"></div>
+        <div id="cursor-follower" class="cursor-follower hidden md:block"></div>
+        <div id="scroll-progress" class="fixed top-0 left-0 h-1 bg-[#D4FF00] z-[100] transition-none" style="width: 0%"></div>
+
+        <!-- 导航栏 -->
+        <nav class="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 py-6 md:px-12 backdrop-blur-md bg-black/40 border-b border-white/5">
+            <div class="text-xl md:text-2xl font-black tracking-widest text-white uppercase hover-target">
+                LI.YOKA<span class="text-[#D4FF00] animate-pulse">_</span>
+            </div>
+            <div class="hidden md:flex gap-10 text-xs font-bold tracking-[0.2em] uppercase text-zinc-400">
+                <a href="#about" class="hover:text-[#D4FF00] transition-colors hover-target"><span class="scramble-hover" data-text="About">About</span></a>
+                <a href="#works" class="hover:text-[#D4FF00] transition-colors hover-target"><span class="scramble-hover" data-text="Works">Works</span></a>
+                <a href="#expertise" class="hover:text-[#D4FF00] transition-colors hover-target"><span class="scramble-hover" data-text="Expertise">Expertise</span></a>
+                <a href="#experience" class="hover:text-[#D4FF00] transition-colors hover-target"><span class="scramble-hover" data-text="Experience">Experience</span></a>
+                <a href="#contact" class="hover:text-[#D4FF00] transition-colors hover-target"><span class="scramble-hover" data-text="Contact">Contact</span></a>
+            </div>
+            <div class="magnetic-wrap hover-target">
+                <a href="#contact" class="magnetic-inner px-6 py-3 text-xs font-black text-black uppercase bg-[#D4FF00] hover:bg-white transition-colors">
+                    <span class="scramble-hover" data-text="Hire Me">Hire Me</span>
+                </a>
+            </div>
+        </nav>
+
+        <!-- Hero 头部视觉 -->
+        <section class="relative flex flex-col items-center justify-center min-h-screen px-4 pt-20 overflow-hidden text-center reveal active">
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#D4FF00] rounded-full mix-blend-overlay filter blur-[150px] opacity-[0.08] animate-pulse pointer-events-none"></div>
+            <div class="z-10 flex flex-col items-center mt-10">
+                <div class="overflow-hidden-mask mb-8">
+                    <div class="reveal-text-inner px-4 py-2 text-xs font-bold tracking-widest uppercase border border-zinc-800 text-[#D4FF00] bg-black" style="transition-delay: 0.1s">
+                        ✦ Welcome to my dimension
+                    </div>
+                </div>
+                <h1 class="text-[12vw] md:text-[9vw] leading-[0.85] font-black uppercase tracking-tighter text-white mb-6 text-target particle-emitter flex flex-col items-center cursor-default">
+                    <span class="overflow-hidden-mask"><span class="reveal-text-inner glitch" data-text="VISUAL" style="transition-delay: 0.2s">VISUAL</span></span>
+                    <span class="overflow-hidden-mask"><span class="reveal-text-inner text-transparent bg-clip-text bg-gradient-to-r from-zinc-500 to-zinc-800" style="-webkit-text-stroke: 1px rgba(255,255,255,0.2); transition-delay: 0.3s">ARCHITECT.</span></span>
+                </h1>
+                <p class="max-w-2xl mt-6 text-base font-light tracking-wide text-zinc-400 md:text-xl text-target overflow-hidden-mask">
+                    <span class="reveal-text-inner" style="transition-delay: 0.4s">
+                        I am <span class="text-white font-bold">Li.Yoka</span>, a <span class="text-[#D4FF00] font-bold scramble-hover" data-text="Visual Communication Design">Visual Communication Design</span> student passionate about bridging the gap between Motion, UI/UX, and Branding.
+                    </span>
+                </p>
+                <div class="flex gap-6 mt-16 magnetic-wrap hover-target overflow-hidden-mask">
+                    <a href="#works" class="magnetic-inner reveal-text-inner flex items-center gap-2 px-8 py-4 font-bold text-black uppercase bg-[#D4FF00]" style="transition-delay: 0.5s">
+                        <span class="scramble-hover" data-text="View Portfolio">View Portfolio</span> <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
+                    </a>
+                </div>
+            </div>
+            <div class="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-zinc-600 text-xs tracking-widest uppercase">
+                <span>Scroll Down</span><div class="w-[1px] h-12 bg-gradient-to-b from-zinc-600 to-transparent"></div>
+            </div>
+        </section>
+
+        <!-- About Me & YOKA IP 交互入口 -->
+        <section id="about" class="py-24 px-4 md:px-12 lg:px-24 border-t border-white/10 bg-[#050505]/80 backdrop-blur-sm relative">
+            <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16 items-center reveal">
+                <div>
+                    <h2 class="text-sm font-bold tracking-[0.3em] text-[#D4FF00] mb-4 uppercase">/ About Me</h2>
+                    <h3 class="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-8 particle-emitter">
+                        Creative <br/><span class="text-zinc-600 scramble-hover" data-text="Student.">Student.</span>
+                    </h3>
+                    <p class="text-zinc-400 font-light leading-relaxed mb-6 text-lg">
+                        你好！我是 <strong>Li.Yoka</strong>，一名<strong>视觉传达设计</strong>专业的学生。我热衷于探索视觉艺术与数字技术的边界。对我而言，设计不仅是创造美观的图像，更是解决问题、传递情感和构建沉浸式交互体验的桥梁。
+                    </p>
+                    <div class="bg-zinc-900 border border-zinc-800 p-6 rounded-xl flex flex-col gap-5 text-white font-mono text-sm md:text-base hover-target mt-10">
+                        <div class="flex items-center gap-4">
+                            <i data-lucide="mail" class="text-[#D4FF00] w-5 h-5 flex-shrink-0"></i>
+                            <a href="mailto:3303373221@qq.com" class="hover:text-[#D4FF00] transition-colors break-all">3303373221@qq.com</a>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <i data-lucide="phone" class="text-[#D4FF00] w-5 h-5 flex-shrink-0"></i>
+                            <a href="tel:18005646480" class="hover:text-[#D4FF00] transition-colors">+86 1800 564 6480</a>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- YOKA IP 点击进入游戏 -->
+                <div id="yoka-ip-container" class="relative w-full aspect-square bg-[#080808] border border-zinc-800 rounded-2xl overflow-hidden group hover-target particle-emitter cursor-pointer flex flex-col items-center justify-center shadow-inner">
+                    <div class="absolute inset-0 opacity-10 pointer-events-none">
+                        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[150%] h-[150%] bg-[conic-gradient(from_0deg_at_50%_50%,#000000_0%,#D4FF00_10%,#000000_20%)] animate-[spin_4s_linear_infinite]"></div>
+                        <div class="absolute inset-1 bg-[#080808] rounded-xl z-0"></div>
+                    </div>
+                    <div class="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:20px_20px] pointer-events-none z-0"></div>
+                    
+                    <!-- 交互提示词更改 -->
+                    <div class="absolute top-6 text-[#D4FF00] text-xs font-bold tracking-widest uppercase opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-20 animate-pulse bg-black/50 px-4 py-1 rounded-full border border-[#D4FF00]/30">Click to Play Gomoku</div>
+
+                    <div id="yoka-avatar" class="relative z-10 flex flex-col items-center avatar-float transition-transform duration-300">
+                        <div class="w-1.5 h-6 bg-zinc-700 relative rounded-t-sm"><div class="absolute -top-3 -left-1.5 w-4 h-4 bg-[#D4FF00] rounded-full animate-pulse shadow-[0_0_15px_#D4FF00]"></div></div>
+                        <div class="relative w-48 h-32 bg-zinc-800 rounded-[2rem] border-b-4 border-zinc-900 shadow-2xl flex items-center justify-center p-2 z-10">
+                            <div class="absolute -left-3 w-3 h-12 bg-zinc-600 rounded-l-md border-y border-l border-zinc-500 shadow-inner"></div>
+                            <div class="absolute -right-3 w-3 h-12 bg-zinc-600 rounded-r-md border-y border-r border-zinc-500 shadow-inner"></div>
+                            <div class="w-full h-full bg-[#030303] rounded-[1.5rem] overflow-hidden relative flex flex-col items-center justify-center border-2 border-black shadow-[inset_0_0_20px_rgba(0,0,0,1)]">
+                                <div class="absolute inset-0 bg-[linear-gradient(transparent_50%,rgba(0,0,0,0.5)_50%)] bg-[length:100%_4px] opacity-40 pointer-events-none z-20"></div>
+                                <div class="flex gap-6 z-10" id="avatar-eyes">
+                                    <div class="eye w-8 h-10 bg-[#D4FF00] rounded-full shadow-[0_0_15px_rgba(212,255,0,0.5)] transition-transform duration-75 ease-out"></div>
+                                    <div class="eye w-8 h-10 bg-[#D4FF00] rounded-full shadow-[0_0_15px_rgba(212,255,0,0.5)] transition-transform duration-75 ease-out"></div>
+                                </div>
+                                <div id="avatar-mouth" class="absolute top-[65%] w-6 h-3 border-b-4 border-[#D4FF00] rounded-b-full opacity-0 transition-opacity duration-200"></div>
+                            </div>
+                        </div>
+                        <div class="w-10 h-6 bg-zinc-700 border-x-2 border-zinc-900 flex flex-col justify-evenly py-1 z-0"><div class="w-full h-0.5 bg-black/60"></div><div class="w-full h-0.5 bg-black/60"></div></div>
+                        <div class="w-28 h-12 bg-zinc-800 rounded-t-3xl border-t-2 border-x-2 border-zinc-700 shadow-lg flex justify-center pt-2 relative overflow-hidden z-10">
+                            <div class="text-[#D4FF00] text-[10px] font-black tracking-widest opacity-40">YOKA.v1</div>
+                            <div class="absolute bottom-0 w-full h-1/2 bg-gradient-to-t from-black/80 to-transparent pointer-events-none"></div>
+                        </div>
+                    </div>
+                    <div class="absolute bottom-[15%] w-32 h-4 bg-black rounded-[100%] blur-xl opacity-60 shadow-[0_0_30px_rgba(0,0,0,1)]"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Expertise 服务与技能版块 -->
+        <section id="expertise" class="py-24 px-4 md:px-12 lg:px-24 border-t border-white/10 bg-[#050505]/80 backdrop-blur-sm">
+            <div class="mb-16 reveal">
+                <h2 class="text-sm font-bold tracking-[0.3em] text-[#D4FF00] mb-4 uppercase">/ My Expertise</h2>
+                <h3 class="text-4xl md:text-6xl font-black uppercase tracking-tighter scramble-hover" data-text="Design Arsenal">Design <span class="text-zinc-600">Arsenal</span></h3>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-0 border border-zinc-800 reveal bg-black/50" id="services-container"></div>
+        </section>
+
+        <!-- 无缝滚动横幅 (跑马灯) -->
+        <div class="py-6 overflow-hidden bg-[#D4FF00] border-y border-black text-black transform -skew-y-2 my-20">
+            <div class="animate-marquee">
+                <div class="flex items-center justify-around w-1/2 min-w-max gap-8 px-8">
+                    <span class="text-3xl font-black tracking-widest uppercase">UI/UX Design</span><span class="text-xl">✦</span>
+                    <span class="text-3xl font-black tracking-widest uppercase">IP Branding</span><span class="text-xl">✦</span>
+                    <span class="text-3xl font-black tracking-widest uppercase">Visual Art</span><span class="text-xl">✦</span>
+                </div>
+                <div class="flex items-center justify-around w-1/2 min-w-max gap-8 px-8">
+                    <span class="text-3xl font-black tracking-widest uppercase">UI/UX Design</span><span class="text-xl">✦</span>
+                    <span class="text-3xl font-black tracking-widest uppercase">IP Branding</span><span class="text-xl">✦</span>
+                    <span class="text-3xl font-black tracking-widest uppercase">Visual Art</span><span class="text-xl">✦</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Selected Works 作品集核心区 -->
+        <section id="works" class="px-4 py-24 md:px-12 lg:px-24 max-w-[1800px] mx-auto min-h-screen relative z-10">
+            <div class="flex flex-col items-start justify-between gap-8 mb-16 md:flex-row md:items-end reveal">
+                <div>
+                    <h2 class="text-sm font-bold tracking-[0.3em] text-[#D4FF00] mb-4 uppercase">/ Featured Projects</h2>
+                    <h3 class="text-5xl md:text-7xl font-black uppercase tracking-tighter particle-emitter cursor-default">
+                        Selected <span class="text-transparent scramble-hover" data-text="Works." style="-webkit-text-stroke: 1px rgba(255,255,255,0.4);">Works.</span>
+                    </h3>
+                </div>
+                <div class="flex flex-wrap gap-2 p-1 bg-zinc-900/60 backdrop-blur-md rounded-sm border border-white/5" id="filters-container"></div>
+            </div>
+            <div class="columns-1 md:columns-2 lg:columns-3 gap-8 space-y-8" id="projects-grid"></div>
+        </section>
+
+        <!-- 生涯轨迹图 -->
+        <section id="experience" class="py-24 px-4 md:px-12 lg:px-24 border-t border-white/10 bg-[#050505]/90 relative overflow-hidden">
+            <!-- (保持原样，结构较长省略细节，代码未做删减) -->
+            <div class="max-w-5xl mx-auto reveal relative z-10">
+                <h2 class="text-sm font-bold tracking-[0.3em] text-[#D4FF00] mb-4 uppercase">/ Career Path</h2>
+                <h3 class="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-20 particle-emitter">
+                    My <span class="text-zinc-600 scramble-hover" data-text="Journey">Journey</span>
+                </h3>
+                <div class="space-y-16">
+                    <div class="relative pl-8 md:pl-0 hover-target">
+                        <div class="md:grid md:grid-cols-4 gap-8 items-start group">
+                            <div class="md:text-right text-zinc-500 font-bold tracking-widest mb-2 md:mb-0 group-hover:text-[#D4FF00] transition-colors pt-1">2024 - Present</div>
+                            <div class="hidden md:flex flex-col items-center h-full relative">
+                                <div class="w-4 h-4 bg-zinc-800 rounded-full border-2 border-black z-10 group-hover:bg-[#D4FF00] group-hover:scale-150 transition-all duration-300 shadow-[0_0_0_rgba(212,255,0,0)] group-hover:shadow-[0_0_20px_rgba(212,255,0,0.6)]"></div>
+                                <div class="absolute top-4 bottom-[-4rem] w-[1px] bg-zinc-800 group-hover:bg-[#D4FF00]/50 transition-colors duration-500"></div>
+                            </div>
+                            <div class="absolute left-0 top-[6px] w-3 h-3 bg-zinc-800 rounded-full md:hidden group-hover:bg-[#D4FF00] transition-colors shadow-[0_0_0_rgba(212,255,0,0)] group-hover:shadow-[0_0_15px_rgba(212,255,0,0.6)]"></div>
+                            <div class="absolute left-[5px] top-4 bottom-[-3rem] w-[1px] bg-zinc-800 md:hidden group-hover:bg-[#D4FF00]/50 transition-colors"></div>
+                            <div class="md:col-span-2 pb-8 md:pb-0">
+                                <h4 class="text-2xl font-black uppercase tracking-wide text-white mb-1 group-hover:text-[#D4FF00] transition-colors">Visual Comm. Design</h4>
+                                <div class="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-4">Undergraduate Study</div>
+                                <p class="text-zinc-500 font-light leading-relaxed">在校主修视觉传达设计，系统学习品牌视觉、UI/UX与动态设计。将理论应用于大量商业与校内项目，不断探索跨媒介视觉设计的边界与可能性。</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="relative pl-8 md:pl-0 hover-target">
+                        <div class="md:grid md:grid-cols-4 gap-8 items-start group">
+                            <div class="md:text-right text-zinc-500 font-bold tracking-widest mb-2 md:mb-0 group-hover:text-[#D4FF00] transition-colors pt-1">2023 - 2024</div>
+                            <div class="hidden md:flex flex-col items-center h-full relative">
+                                <div class="w-4 h-4 bg-zinc-800 rounded-full border-2 border-black z-10 group-hover:bg-[#D4FF00] group-hover:scale-150 transition-all duration-300 shadow-[0_0_0_rgba(212,255,0,0)] group-hover:shadow-[0_0_20px_rgba(212,255,0,0.6)]"></div>
+                                <div class="absolute top-4 bottom-[-4rem] w-[1px] bg-zinc-800 group-hover:bg-[#D4FF00]/50 transition-colors duration-500"></div>
+                            </div>
+                            <div class="absolute left-0 top-[6px] w-3 h-3 bg-zinc-800 rounded-full md:hidden group-hover:bg-[#D4FF00] transition-colors shadow-[0_0_0_rgba(212,255,0,0)] group-hover:shadow-[0_0_15px_rgba(212,255,0,0.6)]"></div>
+                            <div class="absolute left-[5px] top-4 bottom-[-3rem] w-[1px] bg-zinc-800 md:hidden group-hover:bg-[#D4FF00]/50 transition-colors"></div>
+                            <div class="md:col-span-2 pb-8 md:pb-0">
+                                <h4 class="text-2xl font-black uppercase tracking-wide text-white mb-1 group-hover:text-[#D4FF00] transition-colors">UI/UX & IP Designer</h4>
+                                <div class="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-4">Freelance Practice</div>
+                                <p class="text-zinc-500 font-light leading-relaxed">独立参与设计了「悠卡 Yoka」App 的从0到1体验交互设计，以及「大召营」等品牌 IP 的形象孵化与文创周边延展，积累了丰富的实战落地经验。</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="relative pl-8 md:pl-0 hover-target">
+                        <div class="md:grid md:grid-cols-4 gap-8 items-start group">
+                            <div class="md:text-right text-zinc-500 font-bold tracking-widest mb-2 md:mb-0 group-hover:text-[#D4FF00] transition-colors pt-1">2022 - 2023</div>
+                            <div class="hidden md:flex flex-col items-center h-full relative">
+                                <div class="w-4 h-4 bg-[#D4FF00] rounded-full border-2 border-black z-10 group-hover:scale-150 transition-all duration-300 shadow-[0_0_15px_rgba(212,255,0,0.4)] group-hover:shadow-[0_0_20px_rgba(212,255,0,0.8)]"></div>
+                            </div>
+                            <div class="absolute left-0 top-[6px] w-3 h-3 bg-[#D4FF00] rounded-full md:hidden shadow-[0_0_10px_rgba(212,255,0,0.4)]"></div>
+                            <div class="md:col-span-2 pb-8 md:pb-0">
+                                <h4 class="text-2xl font-black uppercase tracking-wide text-white mb-1 group-hover:text-[#D4FF00] transition-colors">Graphic Design</h4>
+                                <div class="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-4">Foundation</div>
+                                <p class="text-zinc-500 font-light leading-relaxed">专注于商业插画绘制、概念海报排版（如反战主题设计）与复杂信息可视化图表的呈现研究。建立了扎实的美学基础与严谨的排版逻辑体系。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 像素之外 (Bento Box Vibes) -->
+        <section id="vibes" class="py-24 px-4 md:px-12 lg:px-24 border-t border-white/10 bg-[#020202] overflow-hidden relative">
+            <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-[#D4FF00]/5 rounded-full filter blur-[120px] pointer-events-none"></div>
+            <!-- 添加额外的环境光晕解决漆黑感 -->
+            <div class="absolute bottom-0 left-[-10%] w-[600px] h-[600px] bg-purple-600/5 rounded-full filter blur-[150px] pointer-events-none"></div>
+            
+            <div class="max-w-7xl mx-auto reveal relative z-10">
+                <h2 class="text-sm font-bold tracking-[0.3em] text-[#D4FF00] mb-4 uppercase">/ Beyond Pixels</h2>
+                <h3 class="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-12 particle-emitter">
+                    Life <span class="text-zinc-600 scramble-hover" data-text="& Vibes">& Vibes</span>
+                </h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 auto-rows-[240px]">
+                    <!-- 卡片 1 (咖啡) -->
+                    <div id="coffee-card" class="col-span-1 md:col-span-2 lg:col-span-2 row-span-1 bento-card theme-coffee rounded-3xl p-8 group flex flex-col justify-center">
+                        <div class="absolute inset-0 bg-gradient-to-br from-amber-500/10 to-transparent pointer-events-none z-0"></div>
+                        <div class="absolute right-[-5%] bottom-[-20%] opacity-10 group-hover:opacity-30 group-hover:text-amber-500 transition-all duration-500 transform group-hover:scale-110 z-0"><i data-lucide="coffee" class="w-64 h-64 text-[#D4FF00]"></i></div>
+                        <h4 class="text-[#D4FF00] font-mono text-xs tracking-widest mb-3 uppercase relative z-10">01 // Energy Source</h4>
+                        <h3 class="text-3xl md:text-4xl font-black text-white mb-4 tracking-tight relative z-10">冰美式驱动机器 <span class="text-amber-500 animate-pulse inline-block">☕</span></h3>
+                        <p class="text-zinc-400 text-sm md:text-base max-w-md relative z-10 leading-relaxed group-hover:text-zinc-300 transition-colors">灵感枯竭？多加一份浓缩总能解决问题。白天是严谨对齐像素的设计打工人，夜晚化身为疯狂输出灵感的赛博修仙者。</p>
+                        <!-- 交互提示符 -->
+                        <div class="absolute bottom-4 right-6 text-[10px] text-amber-500/50 font-bold uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">Click to Drink</div>
+                    </div>
+                    
+                    <!-- 卡片 2 (游戏) -->
+                    <div id="gamer-card" class="col-span-1 md:col-span-1 lg:col-span-1 row-span-1 md:row-span-2 bento-card theme-gamer rounded-3xl p-8 group flex flex-col justify-between items-start">
+                        <div class="absolute inset-0 bg-gradient-to-b from-purple-500/10 to-transparent pointer-events-none z-0"></div>
+                        <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCI+PHBhdGggZD0iTTAgMGgyMHYyMEgwem0xMCAxMGgxMHYxMEgxMHoiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsMC4wMikiLz48L3N2Zz4=')] opacity-50 z-0"></div>
+                        <div class="w-14 h-14 bg-black/50 rounded-full flex items-center justify-center text-purple-400 group-hover:text-[#D4FF00] group-hover:scale-110 group-hover:bg-purple-900/50 transition-all border border-white/5 relative z-10"><i data-lucide="gamepad-2" class="w-6 h-6"></i></div>
+                        <div class="relative z-10 pointer-events-none">
+                            <h4 class="text-[#D4FF00] group-hover:text-purple-400 transition-colors font-mono text-xs tracking-widest mb-2 uppercase">02 // Hobby</h4>
+                            <h3 class="text-2xl font-black text-white mb-3 tracking-wide">头号玩家</h3>
+                            <p class="text-zinc-400 text-sm leading-relaxed group-hover:text-zinc-300">除了沉迷各种设计软件，也是个深度游戏控。喜欢在虚拟世界里寻找极致 UI 交互的灵感与彩蛋。</p>
+                            <div class="mt-4 text-[10px] text-purple-500/50 font-bold uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">Click to Spawn</div>
+                        </div>
+                    </div>
+                    
+                    <!-- 卡片 3 (ENFJ) -->
+                    <div id="enfj-card" class="col-span-1 md:col-span-1 lg:col-span-1 row-span-1 bento-card theme-enfj rounded-3xl p-8 group flex items-center justify-center text-center">
+                        <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-emerald-500/10 via-transparent to-transparent opacity-30 group-hover:opacity-100 transition-opacity duration-500 z-0"></div>
+                        <div class="relative z-10 transform group-hover:scale-105 transition-transform duration-500 pointer-events-none">
+                            <h3 id="enfj-text" class="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-zinc-400 to-zinc-600 group-hover:from-emerald-400 group-hover:to-[#D4FF00] transition-all duration-500">ENFJ</h3>
+                            <p class="text-zinc-400 font-bold tracking-widest text-xs mt-3 uppercase group-hover:text-emerald-300 transition-colors">主人公 / 热情感染力</p>
+                        </div>
+                        <div class="absolute bottom-4 text-[10px] text-emerald-500/50 font-bold uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">Click for Vibe</div>
+                    </div>
+                    
+                    <!-- 卡片 4 (音乐) -->
+                    <div id="jay-card" class="col-span-1 md:col-span-1 lg:col-span-1 row-span-1 bg-[#D4FF00] rounded-3xl p-8 theme-music group flex flex-col justify-center items-center text-center relative cursor-pointer overflow-hidden">
+                        <audio id="jay-audio" src="milan.mp3" loop preload="auto"></audio>
+                        <div id="jay-bg" class="absolute inset-0 opacity-10 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjEwIi8+PHBhdGggZD0iTTggMTJhNCA0IDAgMCAwIDggMCIvPjwvc3ZnPg==')] bg-center bg-no-repeat bg-[length:150%_150%] transition-transform duration-1000 z-0"></div>
+                        <div class="relative z-10 flex flex-col items-center pointer-events-none">
+                            <div id="music-icon-container" class="w-12 h-12 mb-4 group-hover:scale-110 transition-transform"><i data-lucide="music" id="music-icon" class="w-full h-full text-black"></i></div>
+                            <h3 class="text-2xl font-black text-black uppercase tracking-tighter">Jay Chou<br/>狂热粉</h3>
+                        </div>
+                        <div id="music-status" class="absolute bottom-4 left-0 right-0 text-[10px] font-bold text-black uppercase tracking-widest opacity-0 transition-opacity duration-300 flex items-center justify-center gap-1 z-10">
+                            <span class="w-1.5 h-1.5 bg-black rounded-full animate-ping"></span><span id="music-text">Playing: 米兰的小铁匠</span><span class="w-1.5 h-1.5 bg-black rounded-full animate-ping" style="animation-delay: 0.2s"></span>
+                        </div>
+                        <div class="absolute top-4 text-[10px] text-black/40 font-bold uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">Click to Play</div>
+                    </div>
+                    
+                    <!-- 卡片 5 (足球) -->
+                    <div id="barca-card" class="col-span-1 md:col-span-2 lg:col-span-2 row-span-1 bento-card theme-barca rounded-3xl p-8 group flex items-center justify-between relative">
+                        <div class="absolute inset-0 bg-gradient-to-r from-blue-900/10 via-transparent to-red-900/10 pointer-events-none z-0"></div>
+                        <div class="relative z-10 max-w-[60%] pointer-events-none">
+                            <h4 class="text-[#D4FF00] group-hover:text-red-400 transition-colors font-mono text-xs tracking-widest mb-2 uppercase">03 // Belief & Passion</h4>
+                            <h3 class="text-2xl font-black text-white mb-2 tracking-wide group-hover:text-blue-400 transition-colors">Forca Barça!</h3>
+                            <p class="text-zinc-400 text-sm leading-relaxed group-hover:text-zinc-300 transition-colors">巴塞罗那死忠球迷 / 永远的梅西追随者。相信设计和足球一样，都需要极致的创造力与团队配合。</p>
+                        </div>
+                        <div class="flex gap-4 opacity-30 group-hover:opacity-100 transition-opacity duration-500 transform group-hover:-translate-x-2 z-10 pointer-events-none">
+                            <div class="w-12 h-12 rounded-full bg-zinc-900 border border-[#D4FF00]/50 group-hover:border-red-500/50 flex items-center justify-center shadow-[0_0_15px_rgba(212,255,0,0.2)] group-hover:shadow-[0_0_20px_rgba(220,38,38,0.4)] transition-all">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-[#D4FF00] group-hover:text-blue-400 transition-colors"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M17.606 5.025a10 10 0 0 1 2.368 2.964"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M18.975 17.606a10 10 0 0 1-2.964 2.368"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M6.394 18.975a10 10 0 0 1-2.368-2.964"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M5.025 6.394a10 10 0 0 1 2.964-2.368"/></svg>
+                            </div>
+                        </div>
+                        <div class="absolute bottom-4 left-1/2 -translate-x-1/2 text-[10px] text-blue-500/50 font-bold uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">Click to Shoot</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer id="contact" class="relative pt-24 pb-12 border-t border-zinc-900 bg-black overflow-hidden reveal">
+            <div class="absolute -bottom-10 left-0 w-[200%] overflow-hidden opacity-10 pointer-events-none select-none">
+                <div id="footer-parallax" class="text-[25vw] font-black tracking-tighter whitespace-nowrap text-stroke transition-transform duration-75 ease-out will-change-transform">YOKA DESIGN YOKA DESIGN</div>
+            </div>
+            <div class="px-6 md:px-12 lg:px-24 relative z-10">
+                <div class="grid grid-cols-1 gap-16 md:grid-cols-2 mb-24">
+                    <div>
+                        <h2 class="text-sm font-bold tracking-[0.3em] text-[#D4FF00] mb-8 uppercase">/ Open for work</h2>
+                        <h3 class="mb-8 text-5xl font-black uppercase md:text-7xl leading-tight">Let's Make <br/>Something <br/><span class="text-[#D4FF00] italic pr-4 scramble-hover" data-text="Epic.">Epic.</span></h3>
+                        <div class="flex flex-col gap-6 mt-8">
+                            <div class="magnetic-wrap hover-target" style="display: flex; align-items: center; justify-content: flex-start; width: max-content;">
+                                <a href="mailto:3303373221@qq.com" class="magnetic-inner inline-flex items-center gap-4 text-xl md:text-3xl font-bold text-white group break-all">
+                                    <span class="border-b-2 border-transparent group-hover:border-[#D4FF00] transition-all">3303373221@qq.com</span>
+                                    <div class="w-10 h-10 md:w-12 md:h-12 bg-zinc-900 rounded-full flex-shrink-0 flex items-center justify-center group-hover:bg-[#D4FF00] group-hover:text-black transition-colors transform group-hover:rotate-45"><i data-lucide="arrow-up-right"></i></div>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-col md:flex-row items-center justify-between pt-8 border-t border-zinc-900 text-xs font-bold tracking-widest text-zinc-600 uppercase">
+                    <p id="copyright-year">© 2026 LI.YOKA PORTFOLIO.</p>
+                    <p class="mt-4 md:mt-0 flex items-center gap-2">Designed with <span class="text-[#D4FF00]">✦</span> Passion</p>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 画廊系统 -->
+    <div id="lightbox" class="fixed inset-0 z-[10000] bg-black/95 backdrop-blur-xl opacity-0 pointer-events-none transition-opacity duration-500 flex items-center justify-center">
+        <button id="lightbox-close" class="absolute top-8 right-8 text-white hover:text-[#D4FF00] transition-colors z-50 hover-target"><i data-lucide="x" class="w-10 h-10"></i></button>
+        <button id="lightbox-prev" class="absolute left-4 md:left-12 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-[#D4FF00] transition-colors z-50 hover-target hidden"><i data-lucide="chevron-left" class="w-12 h-12 md:w-16 md:h-16"></i></button>
+        <button id="lightbox-next" class="absolute right-4 md:right-12 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-[#D4FF00] transition-colors z-50 hover-target hidden"><i data-lucide="chevron-right" class="w-12 h-12 md:w-16 md:h-16"></i></button>
+        <div class="relative w-full max-w-7xl max-h-[85vh] px-20 flex flex-col items-center justify-center pointer-events-none">
+            <img id="lightbox-img" src="" alt="Gallery Image" class="max-w-full max-h-[80vh] object-contain drop-shadow-2xl transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] scale-95 opacity-0 pointer-events-auto">
+            <div id="lightbox-counter" class="absolute -bottom-12 left-1/2 -translate-x-1/2 text-zinc-500 tracking-widest font-bold text-sm hidden">1 / 4</div>
+        </div>
+    </div>
+
+    <!-- ================= 全新：Cyber-Gomoku 五子棋对战系统界面 ================= -->
+    <div id="gomoku-overlay" class="fixed inset-0 z-[10001] bg-black/90 backdrop-blur-2xl opacity-0 pointer-events-none transition-all duration-700 flex flex-col md:flex-row items-center justify-center hidden">
+        <!-- 背景动效 -->
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-[#D4FF00]/5 via-transparent to-transparent opacity-50 pointer-events-none"></div>
+        
+        <!-- 关闭按钮 -->
+        <button id="gomoku-close" class="absolute top-8 right-8 text-white hover:text-[#D4FF00] transition-colors z-50 hover-target">
+            <i data-lucide="x" class="w-10 h-10"></i>
+        </button>
+
+        <!-- 左侧/上方: YOKA 状态与表情区域 -->
+        <div class="flex flex-col items-center justify-center p-6 md:w-1/4 w-full order-1 md:order-1 relative z-10">
+            <div id="yoka-chat-bubble" class="chat-bubble bubble-yoka text-[#D4FF00] mb-4 text-center max-w-[200px]">
+                来一局吗？人类。
+            </div>
+            <!-- YOKA 迷你头像 -->
+            <div class="w-24 h-24 bg-zinc-900 rounded-full border-2 border-[#D4FF00] shadow-[0_0_20px_rgba(212,255,0,0.3)] flex items-center justify-center overflow-hidden relative">
+                <div class="flex gap-2">
+                    <div class="w-4 h-5 bg-[#D4FF00] rounded-full animate-pulse"></div>
+                    <div class="w-4 h-5 bg-[#D4FF00] rounded-full animate-pulse"></div>
+                </div>
+            </div>
+            <h3 class="text-white font-black mt-3 tracking-widest uppercase">YOKA.AI</h3>
+            <span class="text-zinc-500 text-xs">AI Opponent (White)</span>
+            
+            <div class="mt-6 px-4 py-2 bg-zinc-900 border border-zinc-800 rounded-md text-sm text-zinc-400 font-mono">
+                Status: <span id="yoka-status" class="text-[#D4FF00] animate-pulse">Waiting...</span>
+            </div>
+        </div>
+
+        <!-- 中间: 赛博棋盘核心 -->
+        <div class="p-4 md:p-8 order-3 md:order-2 z-10 flex flex-col items-center">
+            <div id="gomoku-board" class="gomoku-grid rounded-lg p-2 md:p-4">
+                <!-- 棋盘 JS 动态生成 -->
+            </div>
+            <div class="mt-6 flex gap-4">
+                <button id="btn-restart" class="px-6 py-2 bg-zinc-800 text-white text-sm font-bold uppercase tracking-widest hover:bg-[#D4FF00] hover:text-black transition-colors border border-zinc-700 hover:border-transparent rounded hover-target">
+                    Restart Game
+                </button>
+            </div>
+        </div>
+
+        <!-- 右侧/下方: 玩家状态与表情发送面板 -->
+        <div class="flex flex-col items-center justify-center p-6 md:w-1/4 w-full order-2 md:order-3 relative z-10">
+            <div class="w-24 h-24 bg-zinc-800 rounded-full border-2 border-zinc-600 flex items-center justify-center relative">
+                <i data-lucide="user" class="w-10 h-10 text-zinc-400"></i>
+            </div>
+            <h3 class="text-white font-black mt-3 tracking-widest uppercase">You</h3>
+            <span class="text-zinc-500 text-xs">Player (Black)</span>
+            
+            <!-- 玩家表情互动区 -->
+            <div class="mt-8 bg-zinc-900/80 backdrop-blur-md border border-white/10 rounded-xl p-4 flex flex-col items-center w-full max-w-[250px]">
+                <h4 class="text-xs text-zinc-400 uppercase tracking-widest mb-3 border-b border-zinc-800 pb-2 w-full text-center">Send Emotes</h4>
+                <div class="flex gap-3 justify-center flex-wrap">
+                    <button class="emote-btn w-10 h-10 rounded bg-zinc-800 hover:bg-[#D4FF00] hover:text-black transition-colors flex items-center justify-center text-xl hover-target" data-emote="👋">👋</button>
+                    <button class="emote-btn w-10 h-10 rounded bg-zinc-800 hover:bg-[#D4FF00] hover:text-black transition-colors flex items-center justify-center text-xl hover-target" data-emote="🤔">🤔</button>
+                    <button class="emote-btn w-10 h-10 rounded bg-zinc-800 hover:bg-[#D4FF00] hover:text-black transition-colors flex items-center justify-center text-xl hover-target" data-emote="😎">😎</button>
+                    <button class="emote-btn w-10 h-10 rounded bg-zinc-800 hover:bg-[#D4FF00] hover:text-black transition-colors flex items-center justify-center text-xl hover-target" data-emote="😭">😭</button>
+                    <button class="emote-btn w-10 h-10 rounded bg-zinc-800 hover:bg-[#D4FF00] hover:text-black transition-colors flex items-center justify-center text-xl hover-target" data-emote="😡">😡</button>
+                </div>
+            </div>
+
+            <!-- 玩家发送出去的气泡 -->
+            <div id="player-chat-bubble" class="chat-bubble bubble-player text-white mt-4 text-center absolute top-[-60px] md:top-[-40px]">
+                ...
+            </div>
+        </div>
+    </div>
+
+
+    <!-- JavaScript 交互与数据渲染逻辑 -->
+    <script>
+        lucide.createIcons();
+        document.getElementById('copyright-year').textContent = `© ${new Date().getFullYear()} LI.YOKA PORTFOLIO.`;
+
+        const projectsData = [
+            { id: 1, title: '悠卡 Yoka App', category: 'UI/UX', img: 'UI设计.jpg', gallery: ['UI设计.jpg', '1001.jpg', '1002.jpg', '1003.jpg', '1004.jpg'], desc: '活力橙主色调的沉浸式潮流治愈空间（点击浏览完整 UI 细节）' },
+            { id: 2, title: '大召营 IP 文创全案', category: 'IP设计', img: '1.jpg.jpg', gallery: ['1.jpg.jpg', '2.jpg.jpg', '03.jpg'], desc: '麦秋翁与营春春IP形象立体化塑造与延展（点击浏览完整 3 张）' },
+            { id: 7, title: '反战主题视觉海报', category: '视觉海报', img: '海报.jpg', desc: 'WE WANT PEACE NOT WAR 概念插画表达' },
+            { id: 15, title: '阡陌纳蝠 - 纹样创新', category: '视觉海报', img: '大大大_画板 1.jpg', gallery: ['大大大_画板 1.jpg', '源文件1.0-02.jpg', '源文件1.0-03.jpg'], desc: '传统纹样解构重组与多巴胺色彩的现代潮流应用' },
+            { id: 16, title: '一隅春秋 方寸冬夏', category: '视觉海报', img: '二十四节气海报_画板 1.jpg', gallery: ['二十四节气海报_画板 1.jpg', '二十四节气海报-02.jpg', '二十四节气海报-03.jpg'], desc: '微缩景观与油画厚涂技法结合的节气美学海报设计及周边延展' },
+            { id: 17, title: '扬州茶品牌 IP 形象', category: 'IP设计', img: '104.jpg.jpg', gallery: ['104.jpg.jpg', '5.jpg.jpg', '6.jpg.jpg', '7.jpg.jpg', '8.jpg.jpg'], desc: '以“扬茶妹”为核心的茶文化IP设计及文创周边全案展示' }
+        ];
+
+        const categories = ['ALL', 'UI/UX', 'IP设计', '视觉海报'];
+        const services = [
+            { title: "UI/UX Experience", desc: "构建直观、极具吸引力的用户界面与交互逻辑。", icon: "monitor-play", preview: "UI设计.jpg" },
+            { title: "IP & Branding", desc: "从零塑造有生命力的品牌IP形象及全案延展。", icon: "pen-tool", preview: "1.jpg.jpg" },
+            { title: "Motion & 3D", desc: "赋予静态视觉以生命，打造酷炫动态视觉效果。", icon: "box", preview: "海报.jpg" }
+        ];
+
+        function renderServices() {
+            const container = document.getElementById('services-container');
+            services.forEach(service => {
+                const div = document.createElement('div');
+                div.className = 'service-item p-10 border-b md:border-b-0 md:border-r border-zinc-800 hover:bg-zinc-900 transition-colors group hover-target relative';
+                div.dataset.preview = service.preview;
+                div.innerHTML = `<div class="mb-8 transform group-hover:-translate-y-2 transition-transform duration-300 text-[#D4FF00]"><i data-lucide="${service.icon}" class="w-8 h-8"></i></div><h4 class="text-2xl font-bold mb-4 uppercase tracking-wide group-hover:text-[#D4FF00] transition-colors"><span class="scramble-hover" data-text="${service.title}">${service.title}</span></h4><p class="text-zinc-400 font-light leading-relaxed">${service.desc}</p>`;
+                container.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        function renderFilters() {
+            const container = document.getElementById('filters-container');
+            container.innerHTML = '';
+            categories.forEach(cat => {
+                const btn = document.createElement('button');
+                const isActive = cat === currentFilter;
+                btn.className = `px-6 py-2 text-xs font-bold tracking-widest uppercase transition-all duration-300 hover-target ${isActive ? 'bg-[#D4FF00] text-black' : 'text-zinc-400 hover:text-white'}`;
+                btn.innerText = cat;
+                btn.onclick = () => { currentFilter = cat; renderFilters(); renderProjects(); };
+                container.appendChild(btn);
+            });
+        }
+
+        let currentFilter = 'ALL';
+        function renderProjects() {
+            const container = document.getElementById('projects-grid');
+            container.innerHTML = '';
+            const filtered = projectsData.filter(p => currentFilter === 'ALL' || p.category === currentFilter);
+            
+            filtered.forEach((project, index) => {
+                const card = document.createElement('div');
+                card.className = `relative overflow-hidden rounded-3xl group hover-target particle-emitter cursor-pointer break-inside-avoid reveal active cyber-glass-panel border border-white/5 hover:border-[#D4FF00]/50 transition-all duration-500 shadow-xl hover:shadow-[0_0_40px_rgba(212,255,0,0.15)]`;
+                card.style.transitionDelay = `${(index % 3) * 100}ms`;
+                const iconName = project.gallery ? 'images' : 'maximize';
+
+                card.innerHTML = `
+                    <div class="relative w-full h-full min-h-[350px] overflow-hidden">
+                        <img src="${project.img}" alt="${project.title}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000&auto=format&fit=crop';" class="w-full h-auto min-h-[350px] object-cover block transition-all duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)] grayscale-[0.8] opacity-60 group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-105" />
+                        <div class="absolute inset-0 bg-[#D4FF00] mix-blend-overlay opacity-0 group-hover:opacity-20 transition-opacity duration-500 pointer-events-none"></div>
+                        <div class="absolute bottom-0 left-0 right-0 p-6 transform translate-y-6 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-500 ease-out">
+                            <div class="absolute inset-0 bg-black/60 backdrop-blur-md border-t border-white/10 rounded-t-xl z-0"></div>
+                            <div class="relative z-10 flex flex-col gap-3">
+                                <div class="flex justify-between items-center">
+                                    <span class="inline-flex px-2 py-1 text-[10px] font-black tracking-widest uppercase text-[#D4FF00] bg-[#D4FF00]/10 border border-[#D4FF00]/20 rounded-sm">${project.category}</span>
+                                    <div class="w-8 h-8 rounded-full bg-[#D4FF00] text-black flex items-center justify-center transform rotate-45 group-hover:rotate-0 transition-transform duration-500"><i data-lucide="${iconName}" class="w-4 h-4"></i></div>
+                                </div>
+                                <h3 class="text-2xl font-black text-white tracking-tight drop-shadow-md">${project.title}</h3>
+                                <p class="text-zinc-300 text-sm font-medium line-clamp-2">${project.desc}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                card.addEventListener('click', () => {
+                    const imagesToDisplay = project.gallery ? project.gallery : [project.img];
+                    openLightbox(imagesToDisplay, 0);
+                });
+
+                container.appendChild(card);
+            });
+            lucide.createIcons();
+            initReveal();
+            rebindCursorEvents();
+            if (typeof bindParticleEmitters === 'function') bindParticleEmitters();
+        }
+
+        let bindParticleEmitters = () => {}; 
+        function initParticles() {
+            const canvas = document.getElementById('particle-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            let particlesArray = [];
+            const PI2 = Math.PI * 2;
+            const MAX_PARTICLES = 150; 
+
+            class Particle {
+                constructor(x, y, type = 'normal') {
+                    this.x = x; this.y = y;
+                    if (type === 'explosion') {
+                        this.size = Math.random() * 3 + 1.5; this.speedX = (Math.random() - 0.5) * 12; this.speedY = (Math.random() - 0.5) * 12; this.decay = Math.random() * 0.02 + 0.015; 
+                    } else if (type === 'scatter') {
+                        this.size = Math.random() * 2 + 0.5; this.speedX = (Math.random() - 0.5) * 5; this.speedY = (Math.random() - 0.5) * 5 - 1; this.decay = Math.random() * 0.04 + 0.02;
+                    } else if (type === 'ambient') {
+                        this.size = Math.random() * 2 + 0.5; this.speedX = (Math.random() - 0.5) * 1.5; this.speedY = Math.random() * -1.5 - 0.5; this.decay = Math.random() * 0.005 + 0.002; 
+                    } else {
+                        this.size = Math.random() * 2.5 + 1; this.speedX = (Math.random() - 0.5) * 3; this.speedY = (Math.random() - 0.5) * 3; this.decay = Math.random() * 0.03 + 0.015; 
+                    }
+                    this.life = 1; 
+                }
+                update() {
+                    this.speedX *= 0.96; this.speedY *= 0.96; this.x += this.speedX; this.y += this.speedY; this.life -= this.decay;
+                    if (this.size > 0.1) this.size -= 0.05;
+                }
+                draw() {
+                    ctx.fillStyle = `rgba(212, 255, 0, ${this.life})`; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, PI2); ctx.fill();
+                }
+            }
+
+            let lastMouseTime = 0;
+            window.addEventListener('mousemove', (e) => { 
+                const now = Date.now();
+                if(now - lastMouseTime > 30) { particlesArray.push(new Particle(e.clientX, e.clientY, 'normal')); lastMouseTime = now; }
+            });
+            window.addEventListener('click', (e) => { for(let i = 0; i < 20; i++) particlesArray.push(new Particle(e.clientX, e.clientY, 'explosion')); });
+
+            bindParticleEmitters = () => {
+                document.querySelectorAll('.particle-emitter').forEach(el => {
+                    let lastEmitTime = 0;
+                    el.onmousemove = (e) => { 
+                        const now = Date.now();
+                        if(now - lastEmitTime > 60) { 
+                            for(let i = 0; i < 3; i++) particlesArray.push(new Particle(e.clientX + (Math.random()-0.5)*80, e.clientY + (Math.random()-0.5)*80, 'scatter')); 
+                            lastEmitTime = now;
+                        }
+                    };
+                });
+            };
+
+            window.addEventListener('resize', () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                if (Math.random() < 0.05) particlesArray.push(new Particle(Math.random() * canvas.width, canvas.height + 10, 'ambient'));
+                if (particlesArray.length > MAX_PARTICLES) particlesArray.splice(0, particlesArray.length - MAX_PARTICLES);
+
+                for (let i = 0; i < particlesArray.length; i++) {
+                    particlesArray[i].update();
+                    if (particlesArray[i].life <= 0 || particlesArray[i].size <= 0) { particlesArray.splice(i, 1); i--; } 
+                    else { particlesArray[i].draw(); }
+                }
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        let mouseX = window.innerWidth / 2, mouseY = window.innerHeight / 2;
+        let followerX = mouseX, followerY = mouseY, floatImgX = mouseX, floatImgY = mouseY;
+        const cursorDot = document.getElementById('custom-cursor'), cursorFollower = document.getElementById('cursor-follower'), floatImgContainer = document.getElementById('floating-image');
+        
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX; mouseY = e.clientY;
+            cursorDot.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate3d(-50%, -50%, 0)`;
+        });
+
+        function globalRenderLoop() {
+            followerX += (mouseX - followerX) * 0.15; followerY += (mouseY - followerY) * 0.15;
+            cursorFollower.style.transform = `translate3d(${followerX}px, ${followerY}px, 0) translate3d(-50%, -50%, 0)`;
+            floatImgX += (mouseX - floatImgX) * 0.08; floatImgY += (mouseY - floatImgY) * 0.08;
+            floatImgContainer.style.transform = floatImgContainer.classList.contains('active') ? `translate3d(${floatImgX}px, ${floatImgY}px, 0) translate3d(-50%, -50%, 0) scale(1)` : `translate3d(${floatImgX}px, ${floatImgY}px, 0) translate3d(-50%, -50%, 0) scale(0.8)`;
+            requestAnimationFrame(globalRenderLoop);
+        }
+        globalRenderLoop();
+
+        function bindHoverImages() {
+            const floatImg = document.getElementById('floating-image-inner');
+            document.querySelectorAll('.service-item').forEach(item => {
+                item.addEventListener('mouseenter', () => { floatImg.src = item.dataset.preview; floatImgContainer.classList.add('active'); });
+                item.addEventListener('mouseleave', () => { floatImgContainer.classList.remove('active'); });
+            });
+        }
+
+        // ================= 画廊系统 =================
+        let currentGalleryImages = [], currentImageIndex = 0;
+        function initLightbox() {
+            const lightbox = document.getElementById('lightbox'), lightboxImg = document.getElementById('lightbox-img'), btnPrev = document.getElementById('lightbox-prev'), btnNext = document.getElementById('lightbox-next'), btnClose = document.getElementById('lightbox-close'), counter = document.getElementById('lightbox-counter');
+            window.openLightbox = (images, index) => {
+                currentGalleryImages = images; currentImageIndex = index; lightboxImg.src = currentGalleryImages[currentImageIndex];
+                lightbox.classList.remove('hidden'); lightbox.offsetHeight; // 强制回流
+                lightbox.classList.remove('opacity-0', 'pointer-events-none'); lightbox.classList.add('opacity-100', 'pointer-events-auto');
+                setTimeout(() => { lightboxImg.classList.remove('scale-95', 'opacity-0'); lightboxImg.classList.add('scale-100', 'opacity-100'); }, 50);
+                if (images.length > 1) { btnPrev.classList.remove('hidden'); btnNext.classList.remove('hidden'); counter.classList.remove('hidden'); counter.innerText = `${currentImageIndex + 1} / ${currentGalleryImages.length}`; } else { btnPrev.classList.add('hidden'); btnNext.classList.add('hidden'); counter.classList.add('hidden'); }
+            };
+            const closeLightbox = () => {
+                lightbox.classList.remove('opacity-100', 'pointer-events-auto'); lightbox.classList.add('opacity-0', 'pointer-events-none');
+                lightboxImg.classList.remove('scale-100', 'opacity-100'); lightboxImg.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => lightbox.classList.add('hidden'), 500);
+            };
+            const changeImage = (step) => {
+                if(currentGalleryImages.length <= 1) return;
+                lightboxImg.classList.remove('scale-100', 'opacity-100'); lightboxImg.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    currentImageIndex = (currentImageIndex + step + currentGalleryImages.length) % currentGalleryImages.length;
+                    lightboxImg.src = currentGalleryImages[currentImageIndex]; counter.innerText = `${currentImageIndex + 1} / ${currentGalleryImages.length}`;
+                    lightboxImg.classList.remove('scale-95', 'opacity-0'); lightboxImg.classList.add('scale-100', 'opacity-100');
+                }, 300);
+            };
+            btnClose.addEventListener('click', closeLightbox); btnPrev.addEventListener('click', (e) => { e.stopPropagation(); changeImage(-1); }); btnNext.addEventListener('click', (e) => { e.stopPropagation(); changeImage(1); });
+            lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
+        }
+
+        // ================= Bento 彩蛋系统 (Life & Vibes Interactions) =================
+        function initBentoEasterEggs() {
+            // 1. 冰美式卡片：咖啡因超载抖动
+            const coffeeCard = document.getElementById('coffee-card');
+            let caffeineLevel = 0;
+            if(coffeeCard) {
+                coffeeCard.addEventListener('click', (e) => {
+                    caffeineLevel += 50;
+                    let counter = document.getElementById('caffeine-counter');
+                    if(!counter) {
+                        counter = document.createElement('div');
+                        counter.id = 'caffeine-counter';
+                        counter.className = 'absolute top-6 right-6 text-amber-500 font-mono text-sm font-bold z-20 pointer-events-none drop-shadow-[0_0_5px_rgba(217,119,6,0.8)]';
+                        coffeeCard.appendChild(counter);
+                    }
+                    counter.innerText = `Caffeine: ${caffeineLevel}mg`;
+                    
+                    document.body.classList.add('jitter-active');
+                    setTimeout(() => document.body.classList.remove('jitter-active'), 150);
+                    
+                    if (caffeineLevel > 200) {
+                        counter.innerText = "OVERLOAD!";
+                        counter.classList.add('animate-pulse', 'text-red-500');
+                        setTimeout(() => { caffeineLevel = 0; counter.remove(); }, 1500);
+                    }
+                });
+            }
+
+            // 2. 头号玩家卡片：像素表情掉落
+            const gamerCard = document.getElementById('gamer-card');
+            const gamerEmojis = ['👾', '👻', '🍄', '⭐', '💎', '🍒'];
+            if(gamerCard) {
+                gamerCard.addEventListener('click', (e) => {
+                    const rect = gamerCard.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    
+                    const emoji = document.createElement('div');
+                    emoji.className = 'pixel-pop';
+                    emoji.innerText = gamerEmojis[Math.floor(Math.random() * gamerEmojis.length)];
+                    emoji.style.left = `${x - 16}px`;
+                    emoji.style.top = `${y - 16}px`;
+                    
+                    gamerCard.appendChild(emoji);
+                    setTimeout(() => emoji.remove(), 800);
+                });
+            }
+
+            // 3. ENFJ卡片：社交能量波纹
+            const enfjCard = document.getElementById('enfj-card');
+            if(enfjCard) {
+                enfjCard.addEventListener('click', (e) => {
+                    const rect = enfjCard.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    
+                    const ripple = document.createElement('div');
+                    ripple.className = 'enfj-ripple';
+                    ripple.style.left = `${x}px`;
+                    ripple.style.top = `${y}px`;
+                    ripple.style.width = '100px';
+                    ripple.style.height = '100px';
+                    enfjCard.appendChild(ripple);
+                    
+                    const textEl = document.getElementById('enfj-text');
+                    const origText = "ENFJ";
+                    textEl.innerText = "+SOCIAL ENERGY+";
+                    textEl.style.fontSize = "1.5rem";
+                    textEl.classList.add('text-emerald-400');
+                    
+                    setTimeout(() => { 
+                        textEl.innerText = origText; 
+                        textEl.style.fontSize = ""; 
+                        textEl.classList.remove('text-emerald-400');
+                    }, 600);
+                    
+                    setTimeout(() => ripple.remove(), 600);
+                });
+            }
+
+            // 4. Barca 卡片：射门动画
+            const barcaCard = document.getElementById('barca-card');
+            if(barcaCard) {
+                barcaCard.addEventListener('click', (e) => {
+                    const rect = barcaCard.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+
+                    const ball = document.createElement('div');
+                    ball.className = 'ball-shoot text-3xl';
+                    ball.innerText = '⚽';
+                    ball.style.left = `${x - 20}px`;
+                    ball.style.top = `${y - 20}px`;
+
+                    const goalText = document.createElement('div');
+                    goalText.className = 'goal-text-pop text-[#D4FF00] font-black text-5xl italic';
+                    goalText.innerText = 'GOAL!';
+                    goalText.style.left = '50%';
+                    goalText.style.top = '50%';
+
+                    barcaCard.appendChild(ball);
+                    barcaCard.appendChild(goalText);
+                    
+                    setTimeout(() => { ball.remove(); goalText.remove(); }, 1000);
+                });
+            }
+        }
+
+        // ================= 赛博五子棋系统 (Gomoku Engine & Interactions) =================
+        const gomokuState = {
+            board: Array(15).fill(0).map(() => Array(15).fill(0)), // 0:empty, 1:black(Player), 2:white(YOKA)
+            currentPlayer: 1, 
+            gameOver: false,
+            latestMove: null
+        };
+
+        function initGomoku() {
+            const overlay = document.getElementById('gomoku-overlay');
+            const boardEl = document.getElementById('gomoku-board');
+            const closeBtn = document.getElementById('gomoku-close');
+            const restartBtn = document.getElementById('btn-restart');
+            const yokaStatus = document.getElementById('yoka-status');
+
+            // 绘制棋盘格子 15x15
+            boardEl.innerHTML = '';
+            for (let i = 0; i < 15; i++) {
+                for (let j = 0; j < 15; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'gomoku-cell hover-target';
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    
+                    const stone = document.createElement('div');
+                    stone.className = 'stone absolute';
+                    stone.id = `stone-${i}-${j}`;
+                    
+                    cell.appendChild(stone);
+                    cell.addEventListener('click', () => handlePlayerMove(i, j));
+                    boardEl.appendChild(cell);
+                }
+            }
+
+            closeBtn.addEventListener('click', closeGomoku);
+            restartBtn.addEventListener('click', resetGomoku);
+
+            // 绑定表情包事件
+            document.querySelectorAll('.emote-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    sendPlayerEmote(e.target.dataset.emote);
+                });
+            });
+        }
+
+        function openGomoku() {
+            const overlay = document.getElementById('gomoku-overlay');
+            overlay.classList.remove('hidden');
+            // 触发重绘
+            void overlay.offsetWidth;
+            overlay.classList.remove('opacity-0', 'pointer-events-none');
+            overlay.classList.add('opacity-100', 'pointer-events-auto');
+            document.body.style.overflow = 'hidden';
+            
+            yokaTalk("人类，展示你的智慧吧。");
+        }
+
+        function closeGomoku() {
+            const overlay = document.getElementById('gomoku-overlay');
+            overlay.classList.remove('opacity-100', 'pointer-events-auto');
+            overlay.classList.add('opacity-0', 'pointer-events-none');
+            document.body.style.overflow = '';
+            setTimeout(() => overlay.classList.add('hidden'), 700);
+        }
+
+        function resetGomoku() {
+            gomokuState.board = Array(15).fill(0).map(() => Array(15).fill(0));
+            gomokuState.currentPlayer = 1;
+            gomokuState.gameOver = false;
+            gomokuState.latestMove = null;
+            document.querySelectorAll('.stone').forEach(s => {
+                s.className = 'stone absolute'; // 清空所有class
+            });
+            document.getElementById('yoka-status').innerText = 'Waiting...';
+            yokaTalk("重新开始。这次不要再输了。");
+        }
+
+        function handlePlayerMove(row, col) {
+            if (gomokuState.gameOver || gomokuState.currentPlayer !== 1 || gomokuState.board[row][col] !== 0) return;
+            
+            placeStone(row, col, 1);
+            if (checkWin(row, col, 1)) {
+                endGame(1);
+                return;
+            }
+            
+            gomokuState.currentPlayer = 2;
+            document.getElementById('yoka-status').innerText = 'Thinking...';
+            
+            // 模拟 YOKA 思考时间
+            setTimeout(makeAIMove, 500 + Math.random() * 800);
+        }
+
+        function placeStone(row, col, player) {
+            gomokuState.board[row][col] = player;
+            
+            // 清除之前的最新标记
+            if (gomokuState.latestMove) {
+                const old = document.getElementById(`stone-${gomokuState.latestMove.r}-${gomokuState.latestMove.c}`);
+                if(old) old.classList.remove('latest');
+            }
+
+            const stone = document.getElementById(`stone-${row}-${col}`);
+            stone.classList.add(player === 1 ? 'black' : 'white');
+            stone.classList.add('show', 'latest');
+            gomokuState.latestMove = { r: row, c: col };
+        }
+
+        // ================= 五子棋 AI 核心 (Heuristic Algorithm) =================
+        function makeAIMove() {
+            if (gomokuState.gameOver) return;
+            
+            let bestScore = -Infinity;
+            let bestMoves = [];
+
+            // 遍历空位评估得分
+            for (let i = 0; i < 15; i++) {
+                for (let j = 0; j < 15; j++) {
+                    if (gomokuState.board[i][j] === 0) {
+                        // 进攻得分 (白子)
+                        let attackScore = evaluatePoint(i, j, 2);
+                        // 防守得分 (黑子) - 稍微提高防守权重，阻击玩家
+                        let defenseScore = evaluatePoint(i, j, 1) * 1.2; 
+                        
+                        let totalScore = attackScore + defenseScore;
+
+                        if (totalScore > bestScore) {
+                            bestScore = totalScore;
+                            bestMoves = [{r: i, c: j}];
+                        } else if (totalScore === bestScore) {
+                            bestMoves.push({r: i, c: j});
+                        }
+                    }
+                }
+            }
+
+            // 如果开局，下在中间附近
+            let finalMove;
+            if (bestScore <= 0) {
+                finalMove = {r: 7, c: 7};
+                while(gomokuState.board[finalMove.r][finalMove.c] !== 0) {
+                    finalMove = {r: 7 + Math.floor(Math.random()*3-1), c: 7 + Math.floor(Math.random()*3-1)};
+                }
+            } else {
+                // 在同等高分的走法中随机选一个
+                finalMove = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+            }
+
+            placeStone(finalMove.r, finalMove.c, 2);
+            document.getElementById('yoka-status').innerText = 'Waiting...';
+
+            if (checkWin(finalMove.r, finalMove.c, 2)) {
+                endGame(2);
+                return;
+            }
+
+            // 根据得分偶尔嘲讽
+            if (bestScore > 50000 && Math.random() < 0.3) yokaTalk("将军。你没看到这一步吗？😎");
+
+            gomokuState.currentPlayer = 1;
+        }
+
+        // 简易启发式评分函数
+        function evaluatePoint(r, c, player) {
+            let score = 0;
+            const dirs = [[1,0], [0,1], [1,1], [1,-1]];
+            
+            dirs.forEach(d => {
+                let count = 1; // 算上自己
+                let block = 0;
+                let empty = 0;
+
+                // 正向
+                for(let i=1; i<=4; i++) {
+                    let nr = r + d[0]*i, nc = c + d[1]*i;
+                    if(nr<0 || nr>=15 || nc<0 || nc>=15) { block++; break; }
+                    if(gomokuState.board[nr][nc] === player) count++;
+                    else if(gomokuState.board[nr][nc] === 0) { empty++; break; }
+                    else { block++; break; }
+                }
+                // 反向
+                for(let i=1; i<=4; i++) {
+                    let nr = r - d[0]*i, nc = c - d[1]*i;
+                    if(nr<0 || nr>=15 || nc<0 || nc>=15) { block++; break; }
+                    if(gomokuState.board[nr][nc] === player) count++;
+                    else if(gomokuState.board[nr][nc] === 0) { empty++; break; }
+                    else { block++; break; }
+                }
+
+                // 评分规则
+                if (count >= 5) score += 100000;
+                else if (count === 4 && block === 0) score += 10000; // 活4
+                else if (count === 4 && block === 1) score += 1000;  // 冲4
+                else if (count === 3 && block === 0) score += 1000;  // 活3
+                else if (count === 3 && block === 1) score += 100;   // 眠3
+                else if (count === 2 && block === 0) score += 100;   // 活2
+                else if (count === 2 && block === 1) score += 10;    // 眠2
+                else score += 1;
+            });
+            return score;
+        }
+
+        function checkWin(r, c, player) {
+            const dirs = [[1,0], [0,1], [1,1], [1,-1]];
+            for (let d of dirs) {
+                let count = 1;
+                for(let i=1; i<=4; i++) {
+                    let nr = r + d[0]*i, nc = c + d[1]*i;
+                    if(nr>=0 && nr<15 && nc>=0 && nc<15 && gomokuState.board[nr][nc]===player) count++; else break;
+                }
+                for(let i=1; i<=4; i++) {
+                    let nr = r - d[0]*i, nc = c - d[1]*i;
+                    if(nr>=0 && nr<15 && nc>=0 && nc<15 && gomokuState.board[nr][nc]===player) count++; else break;
+                }
+                if(count >= 5) return true;
+            }
+            return false;
+        }
+
+        function endGame(winner) {
+            gomokuState.gameOver = true;
+            document.getElementById('yoka-status').innerText = 'Game Over';
+            if (winner === 1) {
+                yokaTalk("算你厉害...再来一局？😭");
+            } else {
+                yokaTalk("计算完毕。你输了，人类。😎");
+            }
+        }
+
+        // ================= 情绪与对话系统 =================
+        let chatTimeoutYoka = null;
+        function yokaTalk(text, duration = 3000) {
+            const bubble = document.getElementById('yoka-chat-bubble');
+            bubble.innerText = text;
+            bubble.classList.add('show');
+            if (chatTimeoutYoka) clearTimeout(chatTimeoutYoka);
+            chatTimeoutYoka = setTimeout(() => bubble.classList.remove('show'), duration);
+        }
+
+        let chatTimeoutPlayer = null;
+        function sendPlayerEmote(emote) {
+            const bubble = document.getElementById('player-chat-bubble');
+            bubble.innerText = emote;
+            bubble.classList.add('show');
+            if (chatTimeoutPlayer) clearTimeout(chatTimeoutPlayer);
+            chatTimeoutPlayer = setTimeout(() => bubble.classList.remove('show'), 2000);
+
+            // YOKA 的反应逻辑
+            if(gomokuState.gameOver) return;
+            setTimeout(() => {
+                if(emote === '👋') yokaTalk("不要打扰我计算胜率。");
+                else if(emote === '🤔') yokaTalk("不用想了，这步你必死。");
+                else if(emote === '😎') yokaTalk("你在得意什么？数据不会撒谎。");
+                else if(emote === '😭') yokaTalk("现在求饶已经太晚了。");
+                else if(emote === '😡') yokaTalk("情绪不稳定会影响大脑判断哦。");
+            }, 600);
+        }
+
+        // 绑定原有的 IP 点击事件
+        function initAvatar() {
+            const container = document.getElementById('yoka-ip-container'); 
+            const avatar = document.getElementById('yoka-avatar');
+            const eyes = document.querySelectorAll('.eye'); 
+            const mouth = document.getElementById('avatar-mouth');
+            if (!container || !avatar) return;
+            
+            let lastAvatarMove = 0;
+            document.addEventListener('mousemove', (e) => {
+                const now = Date.now();
+                if(now - lastAvatarMove > 20) {
+                    const rect = avatar.getBoundingClientRect(); const centerX = rect.left + rect.width / 2; const centerY = rect.top + rect.height / 2 - 20;
+                    const angle = Math.atan2(e.clientY - centerY, e.clientX - centerX);
+                    const distance = Math.min(10, Math.hypot(e.clientX - centerX, e.clientY - centerY) / 30);
+                    eyes.forEach(eye => eye.style.transform = `translate3d(${Math.cos(angle) * distance}px, ${Math.sin(angle) * distance}px, 0)`);
+                    lastAvatarMove = now;
+                }
+            });
+
+            let isAnimating = false;
+            container.addEventListener('click', () => {
+                if(isAnimating) return; isAnimating = true;
+                
+                // 1. 先执行原本的可爱反馈动画
+                avatar.style.transform = 'scale(0.9) translate3d(0, 15px, 0)'; mouth.style.opacity = '1';
+                eyes.forEach(eye => { eye.style.height = '6px'; eye.style.transform = `translate3d(0px, 10px, 0)`; eye.style.borderRadius = '10px'; });
+                
+                setTimeout(() => {
+                    avatar.style.transform = 'scale(1) translate3d(0, 0, 0)'; mouth.style.opacity = '0';
+                    eyes.forEach(eye => { eye.style.height = '2.5rem'; eye.style.borderRadius = '9999px'; });
+                    isAnimating = false;
+
+                    // 2. 动画结束后，打开五子棋对战界面
+                    openGomoku();
+                    
+                }, 400);
+            });
+        }
+
+        // ================= 其他功能初始化 =================
+        const SCRAMBLE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*<>/?";
+        function initTextScramble() {
+            document.querySelectorAll('.scramble-hover').forEach(el => {
+                const originalText = el.getAttribute('data-text');
+                let interval = null;
+                el.addEventListener('mouseenter', () => {
+                    let iteration = 0; clearInterval(interval);
+                    interval = setInterval(() => {
+                        el.innerText = originalText.split("").map((letter, index) => {
+                            if(index < iteration) return originalText[index]; 
+                            if(originalText[index] === " ") return " "; 
+                            return SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)];
+                        }).join("");
+                        if(iteration >= originalText.length) clearInterval(interval);
+                        iteration += 1/3; 
+                    }, 30);
+                });
+            });
+        }
+
+        function initScrollParallax() {
+            const footerParallax = document.getElementById('footer-parallax');
+            let ticking = false;
+            window.addEventListener('scroll', () => {
+                if (!ticking) {
+                    window.requestAnimationFrame(() => {
+                        const scrolled = window.scrollY;
+                        if(footerParallax) footerParallax.style.transform = `translate3d(-${scrolled * 0.15}px, 0, 0)`;
+                        ticking = false;
+                    });
+                    ticking = true;
+                }
+            });
+        }
+
+        function initMagneticButtons() {
+            document.querySelectorAll('.magnetic-wrap').forEach(wrap => {
+                const inner = wrap.querySelector('.magnetic-inner');
+                wrap.addEventListener('mousemove', (e) => {
+                    const rect = wrap.getBoundingClientRect();
+                    const x = (e.clientX - rect.left - rect.width / 2) * 0.3;
+                    const y = (e.clientY - rect.top - rect.height / 2) * 0.3;
+                    inner.style.transition = 'none';
+                    inner.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+                });
+                wrap.addEventListener('mouseleave', () => {
+                    inner.style.transition = 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)';
+                    inner.style.transform = `translate3d(0px, 0px, 0)`;
+                });
+            });
+        }
+
+        function initMusicPlayer() {
+            const jayCard = document.getElementById('jay-card'), jayAudio = document.getElementById('jay-audio'), musicIcon = document.getElementById('music-icon'), musicStatus = document.getElementById('music-status'), musicText = document.getElementById('music-text'), jayBg = document.getElementById('jay-bg');
+            let isPlaying = false;
+            if (!jayCard || !jayAudio) return;
+            jayCard.addEventListener('click', () => {
+                if (isPlaying) {
+                    jayAudio.pause(); isPlaying = false; musicIcon.setAttribute('data-lucide', 'music'); musicStatus.classList.remove('opacity-100'); musicStatus.classList.add('opacity-0'); jayBg.classList.remove('animate-[spin_4s_linear_infinite]'); lucide.createIcons();
+                } else {
+                    jayAudio.play().then(() => {
+                        isPlaying = true; musicIcon.setAttribute('data-lucide', 'disc'); musicStatus.classList.remove('opacity-0'); musicStatus.classList.add('opacity-100'); musicText.innerText = 'Playing: 米兰的小铁匠'; jayBg.classList.add('animate-[spin_4s_linear_infinite]'); lucide.createIcons();
+                    }).catch(e => {
+                        musicStatus.classList.remove('opacity-0'); musicStatus.classList.add('opacity-100'); musicText.innerText = '请在同目录放入 milan.mp3'; musicIcon.setAttribute('data-lucide', 'file-warning'); lucide.createIcons();
+                        setTimeout(() => { if (!isPlaying) { musicStatus.classList.remove('opacity-100'); musicStatus.classList.add('opacity-0'); musicIcon.setAttribute('data-lucide', 'music'); lucide.createIcons(); } }, 3000);
+                    });
+                }
+            });
+        }
+
+        function rebindCursorEvents() {
+            document.querySelectorAll('.hover-target').forEach(el => {
+                el.removeEventListener('mouseenter', addCursorHover); el.removeEventListener('mouseleave', removeCursorHover);
+                el.addEventListener('mouseenter', addCursorHover); el.addEventListener('mouseleave', removeCursorHover);
+            });
+        }
+        const addCursorHover = () => { cursorDot.classList.add('cursor-hover'); cursorFollower.classList.add('cursor-follower-hover'); }; 
+        const removeCursorHover = () => { cursorDot.classList.remove('cursor-hover'); cursorFollower.classList.remove('cursor-follower-hover'); };
+
+        function initScrollProgress() {
+            const progressBar = document.getElementById('scroll-progress');
+            window.addEventListener('scroll', () => { progressBar.style.width = `${(document.documentElement.scrollTop / (document.documentElement.scrollHeight - document.documentElement.clientHeight)) * 100}%`; });
+        }
+
+        function initReveal() {
+            const observer = new IntersectionObserver((entries) => { entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('active'); }); }, { threshold: 0.1 });
+            document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderServices(); renderFilters(); renderProjects(); 
+            initParticles(); bindParticleEmitters(); 
+            initAvatar(); initGomoku(); // 初始化五子棋
+            rebindCursorEvents(); bindHoverImages();  
+            initScrollProgress(); initMagneticButtons(); initTextScramble(); initScrollParallax();
+            initLightbox(); initMusicPlayer(); 
+            initBentoEasterEggs(); // 初始化 Bento 彩蛋互动
+            setTimeout(initReveal, 100);
+        });
+    </script>
+</body>
+</html>
